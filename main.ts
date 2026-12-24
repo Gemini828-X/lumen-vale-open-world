@@ -1,0 +1,24 @@
+// Lumen Vale entry point: copies the static game and screenshots into the
+// output directory, then writes the make.fun dossier for the bundle.
+import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier } from './vendor/makefun-game.ts';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const out = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
+
+mkdirSync(out, { recursive: true });
+for (const part of ['game', 'screenshots']) {
+  cpSync(join(here, part), join(out, part), { recursive: true });
+}
+
+const dossier = buildDossier(out, {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
+});
+writeFileSync(join(out, 'dossier.json'), dossier);
+console.log(`Lumen Vale bundle written to ${out}`);
