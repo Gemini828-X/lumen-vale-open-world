@@ -1,5 +1,5 @@
-// Lumen Vale entry point: copies the static game and screenshots into the
-// output directory, then writes the make.fun dossier for the bundle.
+// Leviathan Choir entry point: copies the static game and screenshots into
+// the output directory, then writes the make.fun dossier for the bundle.
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,4 +21,4 @@ const dossier = buildDossier(out, {
   game_path_max_bytes: 1000,
 });
 writeFileSync(join(out, 'dossier.json'), dossier);
-console.log(`Lumen Vale bundle written to ${out}`);
+console.log(`Leviathan Choir bundle written to ${out}`);
