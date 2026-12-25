@@ -4,15 +4,20 @@
 // painting is art.js, instruments hud.js, geography world.js, sound audio.js.
 
 import {
-  WORLD, LANDMARKS, LEVIATHANS, ROUTE, CURRENTS, SONG_STONES,
-  seabedY, buildScenery, buildMotes, buildCreatures, depthTint, makeRng,
+  WORLD, LANDMARKS, LEVIATHANS, ROUTE, CURRENTS, SONG_STONES, MOUNTS,
+  ICE_GATES, RACE_RINGS, NPCS, regionAt,
+  seabedY, buildScenery, buildMotes, buildPearls, buildCreatures, depthTint, makeRng,
 } from './world.js';
+import { makeQuestState, bumpQuest, upgradeLevels } from './quests.js';
 import {
   glow, drawManta, drawDiver, drawLeviathan, drawCathedral, drawWhalefall,
   drawVents, drawThrone, drawCoralCluster, drawKelp, drawJellyfish,
   drawTurtle, drawSquid, drawFishSchool, drawAnglerfish,
+  drawNarwhal, drawTurtleMount, drawShark, drawNpc, drawLibrary,
+  drawPearlGate, drawForge, drawGraveyard, drawLighthouse,
+  drawCrystalCluster, drawCrownOfIce, drawIceCeiling, drawIceGate,
 } from './art.js';
-import { drawQuestPanel, drawMeters, drawMinimap, drawFullChart, drawWakeBanner, drawTitleCard } from './hud.js';
+import { drawQuestPanel, drawMeters, drawMinimap, drawFullChart, drawCodex, drawDialogue, drawWakeBanner, drawTitleCard } from './hud.js';
 import {
   ensureAudio, playSongNote, playSonar, playLeviathanAnswer,
   playMoteChime, playSting, playSplash, playFanfare,
@@ -26,14 +31,30 @@ const SHOT = params.get('shot');
 
 const scenery = buildScenery();
 const motes = buildMotes();
+const pearls = buildPearls();
 const creatures = buildCreatures();
 const stones = SONG_STONES.map((s) => ({ ...s }));
+const rings = RACE_RINGS.map((r) => ({ ...r }));
+const gates = ICE_GATES.map((g) => ({ ...g }));
+const npcs = NPCS.map((n) => ({ ...n, lineIndex: 0 }));
+const mounts = MOUNTS.map((m) => ({ ...m, vx: 0, vy: 0, facing: 1, flap: 0 }));
 
 const state = {
   t: 0,
-  player: { x: 420, y: 1060, vx: 0, vy: 0, facing: 1, kick: 0 },
-  manta: { x: 300, y: 1140, vx: 0, vy: 0, facing: 1, flap: 0 },
+  player: { x: 420, y: 1160, vx: 0, vy: 0, facing: 1, kick: 0 },
+  mountIndex: 0,
   riding: false,
+  quests: makeQuestState(),
+  pearlsTaken: 0,
+  mountsRidden: new Set(),
+  gatesBroken: 0,
+  regionsVisited: new Set(['shallows']),
+  codexOpen: false,
+  dialogue: null,
+  regionBanner: { text: '', sub: '', alpha: 0 },
+  lastRegion: 'shallows',
+  ventTimer: 4,
+  sharkCooldown: 0,
   breath: 1,
   questIndex: 0,
   songProgress: 0,
@@ -64,6 +85,9 @@ addEventListener('keydown', (e) => {
   keys.add(k);
   if ([' ', 'arrowup', 'arrowdown'].includes(k)) e.preventDefault();
   if (k === 'e') toggleRide();
+  if (k === 'q') callNextMount();
+  if (k === 'f') talkToNpc();
+  if (k === 'c') state.codexOpen = !state.codexOpen;
   if (k === 'm') state.chartOpen = !state.chartOpen;
   if (k === ' ') fireSonar();
   if (k === '1' || k === 'j') singNote(0);
@@ -83,20 +107,59 @@ canvas.addEventListener('pointerdown', (e) => {
   };
 });
 
+function currentMount() { return mounts[state.mountIndex]; }
+
 function toggleRide() {
-  const p = state.player, m = state.manta;
+  const p = state.player, m = currentMount();
   if (state.riding) {
     state.riding = false;
     p.vy = -160;
     playSplash();
-    showMessage('You slip off Aria\'s back');
-  } else if (Math.hypot(p.x - m.x, p.y - m.y) < 240) {
+    showMessage(`You slip off ${m.name}'s back`);
+  } else if (Math.hypot(p.x - m.x, p.y - m.y) < 300) {
     state.riding = true;
+    state.mountsRidden.add(m.id);
     playSplash();
-    showMessage('Riding Aria — hold SHIFT to surge');
+    showMessage(m.id === 'nila'
+      ? 'Riding Nila — SHIFT surge shatters ice gates'
+      : m.id === 'boro'
+        ? 'Riding Boro — slow, steady, breath restored'
+        : 'Riding Aria — hold SHIFT to surge');
   } else {
-    showMessage('Aria is too far — swim closer, then press E');
+    showMessage(`${m.name} is too far — press Q to call a mount`);
   }
+}
+
+// Q cycles Aria -> Boro -> Nila and calls that mount to your side.
+function callNextMount() {
+  state.riding = false;
+  state.mountIndex = (state.mountIndex + 1) % mounts.length;
+  const m = currentMount(), p = state.player;
+  m.x = p.x - p.facing * 260;
+  m.y = p.y + 90;
+  m.vx = 0; m.vy = 0; m.facing = p.facing;
+  playSplash();
+  showMessage(`${m.name} the ${m.species} answers your call — press E to ride`);
+}
+
+function talkToNpc() {
+  const p = state.player;
+  let best = null, bestD = 340;
+  for (const npc of npcs) {
+    const d = Math.hypot(p.x - npc.x, p.y - npc.y);
+    if (d < bestD) { best = npc; bestD = d; }
+  }
+  if (!best) { state.dialogue = null; return; }
+  state.dialogue = { name: best.name, line: best.lines[best.lineIndex % best.lines.length] };
+  best.lineIndex++;
+  if (best.id === 'calf' && !state.quests.calfHome) {
+    state.quests.calfFollowing = true;
+    showMessage('Pip follows you — lead him east past the Pearl Gate');
+  }
+}
+
+function questBanner(msg) {
+  if (msg) state.banner = { text: msg, sub: 'The deep remembers your kindness', alpha: 1.5 };
 }
 
 function showMessage(text) {
@@ -107,6 +170,15 @@ function showMessage(text) {
 // ---------- the song ----------
 function singNote(note) {
   playSongNote(note);
+  for (const shark of creatures.sharks) {
+    if (!shark.repelled && Math.hypot(state.player.x - shark.x, state.player.y - shark.y) < 520) {
+      shark.repelled = true;
+      shark.flee = 6;
+      questBanner(bumpQuest(state.quests, 'shark'));
+      showMessage('Your song drives the reef shark away!');
+      playLeviathanAnswer(210);
+    }
+  }
   const p = state.player;
   state.songRings.push({ x: p.x, y: p.y, r: 24, note, alpha: 0.95 });
   burst(p.x + 40 * p.facing, p.y - 10, 10, ['#ffd166', '#4be1c3', '#ff7ac6'][note], 90);
@@ -157,10 +229,14 @@ function fireSonar() {
   const p = state.player;
   state.sonarRings.push({ x: p.x, y: p.y, r: 30, alpha: 0.9 });
   for (const stone of stones) {
-    if (!stone.lit && Math.hypot(p.x - stone.x, p.y - stone.y) < 620) {
+    if (!stone.lit && Math.hypot(p.x - stone.x, p.y - stone.y) < 620 + upgradeLevels(state.motesTaken).sonar * 260) {
       stone.lit = true;
       state.stonesLit++;
-      showMessage(`A song-stone chimes (${state.stonesLit}/6)`);
+      state.quests.progress.stones = state.stonesLit;
+      showMessage(`A song-stone chimes (${state.stonesLit}/12)`);
+      questBanner(bumpQuest(state.quests, 'stones', 0) ||
+        (state.stonesLit >= 12 && !state.quests.done.stones
+          ? (state.quests.done.stones = true, '✦ Side quest complete: Light every song-stone ✦') : null));
       burst(stone.x, stone.y - 40, 22, '#8ef4ff', 120);
     }
   }
@@ -181,11 +257,20 @@ function burst(x, y, n, color, speed) {
 function update(dt) {
   state.t += dt;
   const t = state.t;
-  const p = state.player, m = state.manta;
+  const p = state.player, m = currentMount();
+  const upgrades = upgradeLevels(state.motesTaken);
   state.titleAlpha = Math.max(0, state.titleAlpha - dt * 0.07);
   state.banner.alpha = Math.max(0, state.banner.alpha - dt * 0.32);
   state.messageAlpha = Math.max(0, state.messageAlpha - dt * 0.4);
   state.stingCooldown = Math.max(0, state.stingCooldown - dt);
+  state.sharkCooldown = Math.max(0, state.sharkCooldown - dt);
+  state.regionBanner.alpha = Math.max(0, state.regionBanner.alpha - dt * 0.3);
+  const region = regionAt(p.x);
+  if (region.id !== state.lastRegion) {
+    state.lastRegion = region.id;
+    state.regionsVisited.add(region.id);
+    state.regionBanner = { text: region.name, sub: region.blurb, alpha: 1.6 };
+  }
 
   // steering: keys, or a clicked swim-target
   let ax = 0, ay = 0;
@@ -201,8 +286,9 @@ function update(dt) {
     else { ax = dx / d; ay = dy / d; }
   }
   const surge = (keys.has('shift')) && state.breath > 0.02;
-  const thrust = state.riding ? (surge ? 560 : 380) : (surge ? 380 : 265);
-  const drag = state.riding ? 0.55 : 0.9;
+  const speedMul = 1 + upgrades.speed * 0.13;
+  const thrust = (state.riding ? (surge ? m.surge : m.thrust) : (surge ? 380 : 265)) * speedMul;
+  const drag = state.riding ? m.drag : 0.9;
   p.vx += ax * thrust * dt;
   p.vy += ay * thrust * dt;
   // gentle buoyancy: the diver drifts up unless swimming down
@@ -225,17 +311,36 @@ function update(dt) {
   p.kick += dt * (4 + Math.hypot(p.vx, p.vy) * 0.045);
   p.x = Math.max(90, Math.min(WORLD.w - 90, p.x));
   p.y = Math.max(210, Math.min(seabedY(p.x) - 70, p.y));
+  // ice gates: solid walls unless Nila surges through them
+  for (const gate of gates) {
+    if (gate.broken) continue;
+    if (Math.abs(p.x - gate.x) < 74 && p.y > gate.top && p.y < gate.bottom) {
+      if (state.riding && m.id === 'nila' && surge && Math.abs(p.vx) > 240) {
+        gate.broken = true;
+        state.gatesBroken++;
+        playLeviathanAnswer(205);
+        burst(gate.x, p.y, 90, '#c8f2ff', 260);
+        state.banner = { text: '✦ ICE GATE SHATTERED ✦', sub: "Nila's tusk opens the Frozen Crown", alpha: 1.5 };
+      } else {
+        p.x = gate.x + (p.x < gate.x ? -76 : 76);
+        p.vx *= -0.25;
+        if (state.messageAlpha <= 0) showMessage("An ice gate — only Nila's surge can break it (Q to call her)");
+      }
+    }
+  }
 
   // breath: surging spends it, motes and rest restore it
+  const breathCost = (state.riding ? m.breathCost : 0.14) * (1 - upgrades.breath * 0.22);
+  const breathRegen = state.riding && m.id === 'boro' ? 0.13 : 0.055;
   state.breath = Math.max(0, Math.min(1,
-    state.breath + (surge && (ax || ay) ? -0.16 : 0.055) * dt));
+    state.breath + (surge && (ax || ay) ? -breathCost : breathRegen) * dt));
 
   // Aria follows, or carries you
   if (state.riding) {
     m.x += (p.x - m.x) * Math.min(1, dt * 7);
-    m.y += (p.y + 58 - m.y) * Math.min(1, dt * 7);
+    m.y += (p.y + m.rideLift - m.y) * Math.min(1, dt * 7);
     m.facing = p.facing;
-    p.y = m.y - 58;
+    p.y = m.y - m.rideLift;
   } else {
     const tx = p.x - p.facing * 230, ty = p.y + 96;
     m.vx += ((tx - m.x) * 1.4 - m.vx * 1.6) * dt;
@@ -263,6 +368,84 @@ function update(dt) {
       playMoteChime(state.motesTaken);
       burst(mote.x, mote.y, 16, '#ffe9a8', 110);
       showMessage(`Lumen mote gathered (${state.motesTaken}/${motes.length})`);
+    }
+  }
+  for (const pearl of pearls) {
+    if (!pearl.taken && Math.hypot(p.x - pearl.x, p.y - pearl.y) < 78) {
+      pearl.taken = true;
+      state.pearlsTaken++;
+      playMoteChime(state.pearlsTaken + 4);
+      burst(pearl.x, pearl.y, 20, '#ffd9ef', 120);
+      showMessage(`Lost pearl gathered (${state.pearlsTaken}/14)`);
+      questBanner(bumpQuest(state.quests, 'pearls'));
+    }
+  }
+  for (const ring of rings) {
+    if (!ring.hit && Math.hypot(p.x - ring.x, p.y - ring.y) < ring.r) {
+      ring.hit = true;
+      if (state.quests.raceStartedAt === null) state.quests.raceStartedAt = state.t;
+      playMoteChime(ring.index + 2);
+      burst(ring.x, ring.y, 24, '#ff7ac6', 140);
+      const msg = bumpQuest(state.quests, 'rings');
+      if (msg) {
+        const secs = Math.round(state.t - state.quests.raceStartedAt);
+        state.banner = { text: msg, sub: `All 10 rings threaded in ${secs} seconds`, alpha: 1.6 };
+      } else {
+        showMessage(`Ring ${state.quests.progress.rings}/10 — keep threading!`);
+      }
+    }
+  }
+  // escort: Pip the calf follows, home is east of the Pearl Gate
+  const calf = npcs.find((n) => n.id === 'calf');
+  if (state.quests.calfFollowing && !state.quests.calfHome) {
+    const dx = p.x - 150 * p.facing - calf.x, dy = p.y + 40 - calf.y;
+    calf.x += dx * Math.min(1, dt * 0.9);
+    calf.y += dy * Math.min(1, dt * 0.9);
+    if (calf.x > 2620) {
+      state.quests.calfHome = true;
+      state.quests.calfFollowing = false;
+      calf.x = 2760; calf.y = 1180;
+      questBanner(bumpQuest(state.quests, 'escort'));
+      state.dialogue = { name: 'Pip, the Turtle Calf', line: 'Mama! Thank you, singer!' };
+    }
+  }
+  // sharks patrol, chase, and bite; song repels them (see singNote)
+  for (const shark of creatures.sharks) {
+    if (shark.flee > 0) {
+      shark.flee -= dt;
+      shark.x += shark.dir * 340 * dt;
+      continue;
+    }
+    const d = Math.hypot(p.x - shark.x, p.y - shark.y);
+    if (d < 620 && !shark.repelled) {
+      shark.dir = p.x > shark.x ? 1 : -1;
+      shark.x += shark.dir * 168 * dt;
+      shark.y += Math.max(-1, Math.min(1, (p.y - shark.y) / 120)) * 74 * dt;
+      if (d < 120 && state.sharkCooldown <= 0) {
+        state.sharkCooldown = 1.8;
+        state.breath = Math.max(0, state.breath - 0.22);
+        p.vx = (p.x < shark.x ? -1 : 1) * 320;
+        p.vy = -180;
+        playSting();
+        showMessage('Shark bite! Sing (1 2 3) to drive it away');
+      }
+    } else {
+      shark.x += shark.dir * 62 * dt;
+      if (Math.abs(shark.x - shark.home) > 560) shark.dir *= -1;
+      shark.y += Math.sin(t * 0.8 + shark.phase) * 22 * dt;
+    }
+  }
+  // ember vents erupt on a slow deep-breath cycle
+  state.ventTimer -= dt;
+  if (state.ventTimer <= 0) {
+    state.ventTimer = 5.5;
+    for (const vx of [3560, 3740, 3920, 4460]) {
+      burst(vx, seabedY(vx) - 120, 26, '#ff9a4d', 300);
+      if (Math.hypot(p.x - vx, p.y - (seabedY(vx) - 260)) < 210) {
+        p.vy = -420;
+        showMessage('A vent erupts and throws you upward!');
+        playSplash();
+      }
     }
   }
   // jellyfish sting
@@ -307,7 +490,7 @@ function update(dt) {
 
 // ---------- painting ----------
 function drawBackground() {
-  const tint = depthTint(camera.y);
+  const tint = depthTint(camera.y, camera.x);
   const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
   grad.addColorStop(0, tint.top);
   grad.addColorStop(1, tint.bottom);
@@ -445,6 +628,14 @@ function drawWorld() {
     else if (lm.id === 'throne') drawThrone(ctx, lm.x, seabedY(lm.x), t);
     else if (lm.id === 'bright') drawBrightAbove(lm.x, t);
     else if (lm.id === 'jellybloom') drawJellyBloomGlow(lm.x, lm.y, t);
+    else if (lm.id === 'library') drawLibrary(ctx, lm.x, seabedY(lm.x), t);
+    else if (lm.id === 'pearlgate') drawPearlGate(ctx, lm.x, seabedY(lm.x), t);
+    else if (lm.id === 'forge') drawForge(ctx, lm.x, seabedY(lm.x), t);
+    else if (lm.id === 'graveyard') drawGraveyard(ctx, lm.x, seabedY(lm.x), t);
+    else if (lm.id === 'lighthouse') drawLighthouse(ctx, lm.x, seabedY(lm.x), t);
+    else if (lm.id === 'crown') drawCrownOfIce(ctx, lm.x, seabedY(lm.x), t);
+    else if (lm.id === 'crystal') drawCrystalCluster(ctx, { x: lm.x, y: seabedY(lm.x), s: 2.6, hue: 265, phase: 1 }, t);
+    else if (lm.id === 'icegate') drawJellyBloomGlow(lm.x, lm.y, t);
     // name plate
     ctx.save();
     ctx.font = 'bold 25px Georgia, serif';
@@ -452,7 +643,7 @@ function drawWorld() {
     ctx.shadowColor = 'rgba(0,20,40,0.95)';
     ctx.shadowBlur = 9;
     ctx.fillStyle = 'rgba(234,252,255,0.96)';
-    const labelLift = { cathedral: 742, whalefall: 430, vents: 585, throne: 545, titan: 430, jellybloom: 330, bright: 330 }[lm.id] || 348;
+    const labelLift = { cathedral: 742, whalefall: 430, vents: 585, throne: 545, titan: 430, jellybloom: 330, bright: 330, library: 500, pearlgate: 560, forge: 590, graveyard: 400, lighthouse: 700, crown: 800, crystal: 560, icegate: 420 }[lm.id] || 348;
     ctx.fillText(lm.name, lm.x, seabedY(lm.x) - labelLift);
     ctx.restore();
   }
@@ -514,6 +705,41 @@ function drawWorld() {
   scenery.kelp.forEach((kelp, i) => { if (i % 2 === 0 && inView(kelp.x, kelp.y)) drawKelp(ctx, kelp, t); });
   scenery.coral.forEach((coral, i) => { if (i % 3 !== 2 && inView(coral.x, coral.y)) drawCoralCluster(ctx, { ...coral, s: coral.s * 0.82 }, t); });
 
+  drawIceCeiling(ctx, camera, VIEW_W, t, scenery.icicles);
+  for (const gate of gates) if (inView(gate.x, camera.y, 900)) drawIceGate(ctx, gate, t);
+  for (const c of scenery.crystals) if (inView(c.x, c.y)) drawCrystalCluster(ctx, c, t);
+  // race rings
+  for (const ring of rings) {
+    if (!inView(ring.x, ring.y)) continue;
+    ctx.save();
+    ctx.strokeStyle = ring.hit ? 'rgba(255,209,102,0.95)' : 'rgba(255,122,198,0.9)';
+    ctx.lineWidth = 7;
+    ctx.shadowColor = ring.hit ? '#ffd166' : '#ff7ac6';
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.arc(ring.x, ring.y + Math.sin(t * 1.6 + ring.index) * 8, ring.r, 0, 6.29);
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 22px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(ring.hit ? '★' : String(ring.index + 1), ring.x, ring.y - ring.r - 12);
+    ctx.restore();
+  }
+  // lost pearls
+  for (const pearl of pearls) {
+    if (pearl.taken || !inView(pearl.x, pearl.y)) continue;
+    const bob = Math.sin(t * 2.2 + pearl.phase) * 10;
+    glow(ctx, pearl.x, pearl.y + bob, 52, 'rgba(255,190,230,0.95)', 0.85);
+    ctx.fillStyle = '#fff0fa';
+    ctx.beginPath();
+    ctx.arc(pearl.x, pearl.y + bob, 13, 0, 6.29);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,150,215,0.9)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(pearl.x, pearl.y + bob, 21 + Math.sin(t * 3 + pearl.phase) * 3, 0, 6.29);
+    ctx.stroke();
+  }
   // song-stones
   for (const stone of stones) {
     if (!inView(stone.x, stone.y)) continue;
@@ -559,9 +785,27 @@ function drawWorld() {
   // ambient life
   drawFishSchool(ctx, 1150 + Math.sin(t * 0.11) * 260, 760, t, 199);
   drawFishSchool(ctx, 3650 + Math.cos(t * 0.09) * 320, 1020, t * 1.13, 46);
+  drawFishSchool(ctx, 7200 + Math.sin(t * 0.1) * 300, 980, t * 0.9, 205);
+  for (const shark of creatures.sharks) if (inView(shark.x, shark.y, 700)) drawShark(ctx, shark, t);
+  for (const npc of npcs) {
+    if (!inView(npc.x, npc.y, 500)) continue;
+    if (npc.id === 'calf') {
+      drawTurtle(ctx, { x: npc.x, y: npc.y, dir: 1, s: 0.62, phase: 1.3 }, t);
+    } else {
+      drawNpc(ctx, npc, t);
+    }
+    ctx.save();
+    ctx.font = 'bold 19px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,20,40,0.95)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = 'rgba(234,252,255,0.95)';
+    ctx.fillText(npc.name, npc.x, npc.y - 104);
+    ctx.restore();
+  }
   for (const turtle of creatures.turtles) if (inView(turtle.x, turtle.y)) drawTurtle(ctx, turtle, t);
   for (const squid of creatures.squid) if (inView(squid.x, squid.y)) drawSquid(ctx, { ...squid, s: squid.s * 0.6 }, t);
-  drawAnglerfish(ctx, 4680, 1420, t);
+  drawAnglerfish(ctx, 5860, 1500, t);
   for (const jelly of creatures.jellies) if (inView(jelly.x, jelly.y)) drawJellyfish(ctx, { ...jelly, s: jelly.s * 0.78 }, t);
 
   // plankton snow
@@ -602,8 +846,22 @@ function drawWorld() {
     ctx.restore();
   }
 
-  // Aria and the diver, the heart of every frame
-  drawManta(ctx, state.manta.x, state.manta.y, 1.06, state.manta.flap, state.manta.facing, t);
+  // all three mounts live in the world; the diver rides one of them
+  for (const m of mounts) {
+    if (!inView(m.x, m.y, 700)) continue;
+    if (m.id === 'aria') drawManta(ctx, m.x, m.y, 1.06, m.flap, m.facing, t);
+    else if (m.id === 'boro') drawTurtleMount(ctx, m.x, m.y, 1.05, m.facing, t);
+    else drawNarwhal(ctx, m.x, m.y, 1.02, m.facing, t);
+    if (state.riding && m === currentMount()) continue;
+    ctx.save();
+    ctx.font = 'bold 19px Georgia, serif';
+    ctx.textAlign = 'center';
+    ctx.shadowColor = 'rgba(0,20,40,0.95)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = 'rgba(255,243,207,0.96)';
+    ctx.fillText(`${m.name} · ${m.species}`, m.x, m.y - 118);
+    ctx.restore();
+  }
   drawDiver(ctx, state.player.x, state.player.y, 1.12, state.player.facing,
     state.player.kick, t, state.riding);
 
@@ -715,7 +973,10 @@ function render() {
     ...state,
     motesTotal: motes.length,
     depth: Math.round(state.player.y / 9),
+    mountName: currentMount().name,
+    regionName: regionAt(state.player.x).name.split('· ')[1].replace('The ', ''),
   });
+  drawDialogue(ctx, state.dialogue);
   drawTitleCard(ctx, state.titleAlpha);
   drawWakeBanner(ctx, state.banner.text, state.banner.sub, state.banner.alpha);
   if (state.messageAlpha > 0) {
@@ -729,79 +990,101 @@ function render() {
     ctx.fillText(state.message, 640, 664);
     ctx.restore();
   }
+  drawWakeBanner(ctx, state.regionBanner.text, state.regionBanner.sub, state.regionBanner.alpha);
   if (state.chartOpen) drawFullChart(ctx, state, state.t);
+  if (state.codexOpen) drawCodex(ctx, state);
 }
 
 // ---------- screenshot staging (?shot=cover|ride|chart|choir) ----------
 function stageShot(name) {
   state.titleAlpha = name === 'cover' ? 0.95 : 0;
-  // keep ambient life from photobombing the staged scenes
-  creatures.squid.forEach((sq, i) => { sq.x = 1500 + i * 430; sq.y = 620 + (i % 3) * 130; });
-  creatures.turtles.forEach((tu, i) => { tu.x = 1900 + i * 520; tu.y = 560 + (i % 2) * 160; });
+  creatures.squid.forEach((sq, i) => { sq.x = 1500 + i * 560; sq.y = 620 + (i % 3) * 130; });
+  creatures.turtles.forEach((tu, i) => { tu.x = 1900 + i * 720; tu.y = 560 + (i % 2) * 160; });
+  creatures.jellies.forEach((j, i) => { j.x = 2720 + (i % 18) * 46; j.y = 560 + (i % 5) * 90; });
+  creatures.sharks.forEach((sh) => { sh.x = sh.home - 1100; sh.flee = 0; });
+  const aria = mounts[0], boro = mounts[1], nila = mounts[2];
   if (name === 'cover') {
-    // Riding Aria past the Drowned Cathedral, Vesper asleep ahead,
-    // golden route and quest HUD all in frame.
-    state.player.x = 470; state.player.y = 1110; state.player.facing = 1;
-    state.riding = true;
-    state.manta.x = 470; state.manta.y = 1168; state.manta.facing = 1;
-    camera = { x: 830, y: 1390, zoom: 0.68 };
+    // Riding Aria past the Drowned Cathedral, Vesper asleep ahead, Boro and
+    // Maren nearby, quest ledger + minimap + golden route all in frame.
+    state.quests.progress = { escort: 0, rings: 3, pearls: 2, stones: 2, shark: 0 };
+    state.motesTaken = 7; state.stonesLit = 2; state.pearlsTaken = 2;
+    state.player.x = 690; state.player.y = 1300; state.player.facing = 1;
+    state.riding = true; state.mountIndex = 0;
+    aria.x = 690; aria.y = 1358; aria.facing = 1;
+    boro.x = 1040; boro.y = 1700; boro.facing = 1;
+    camera = { x: 900, y: 1500, zoom: 0.66 };
   } else if (name === 'ride') {
-    // Surging through the Ember Chimneys, Cinderjaw ahead.
-    state.questIndex = 3;
-    state.awake = [true, true, true, false, false];
-    state.motesTaken = 9; state.stonesLit = 3;
-    state.player.x = 3060; state.player.y = 1480; state.player.facing = 1;
-    state.riding = true;
-    state.manta.x = 3060; state.manta.y = 1538; state.manta.facing = 1;
-    camera = { x: 3300, y: 1520, zoom: 0.82 };
-    for (let i = 0; i < 40; i++) {
-      state.bubbles.push({
-        x: 2900 + Math.random() * 520, y: 1300 + Math.random() * 420,
-        r: 2 + Math.random() * 5, vy: -60, wob: Math.random() * 6.28,
-      });
+    // Nila shatters an ice gate under the aurora ceiling, lighthouse ahead.
+    state.questIndex = 6;
+    state.awake = [true, true, true, true, true, true, false, false];
+    state.regionsVisited = new Set(['shallows', 'abyss', 'frozen']);
+    state.quests.progress = { escort: 1, rings: 10, pearls: 9, stones: 9, shark: 2 };
+    state.quests.done.escort = true; state.quests.done.rings = true;
+    state.motesTaken = 24; state.stonesLit = 9; state.pearlsTaken = 9;
+    state.gatesBroken = 1;
+    state.lastRegion = 'frozen';
+    gates[0].broken = true;
+    state.mountIndex = 2; state.riding = true;
+    state.mountsRidden = new Set(['aria', 'boro', 'nila']);
+    state.player.x = 6760; state.player.y = 1080; state.player.facing = 1;
+    nila.x = 6760; nila.y = 1124; nila.facing = 1;
+    aria.x = 6120; aria.y = 900; aria.facing = 1;
+    state.regionBanner = { text: 'III · The Frozen Crown', sub: 'Aurora ice, crystal caverns and the last light', alpha: 1.2 };
+    camera = { x: 7050, y: 1160, zoom: 0.8 };
+    for (let i = 0; i < 70; i++) {
+      burst(6620 + Math.random() * 260, 760 + Math.random() * 700, 1, '#c8f2ff', 90);
     }
   } else if (name === 'chart') {
-    state.questIndex = 2;
-    state.awake = [true, true, false, false, false];
-    state.motesTaken = 7; state.stonesLit = 2;
-    state.player.x = 2140; state.player.y = 1220;
-    state.riding = true;
-    state.manta.x = 2140; state.manta.y = 1278;
-    camera = { x: 2440, y: 1020, zoom: 0.92 };
+    state.questIndex = 3;
+    state.awake = [true, true, true, false, false, false, false, false];
+    state.regionsVisited = new Set(['shallows', 'abyss']);
+    state.quests.progress = { escort: 1, rings: 6, pearls: 5, stones: 5, shark: 1 };
+    state.quests.done.escort = true;
+    state.motesTaken = 15; state.stonesLit = 5; state.pearlsTaken = 5;
+    state.player.x = 3400; state.player.y = 1300; state.player.facing = 1;
+    state.riding = true; state.mountIndex = 0;
+    aria.x = 3400; aria.y = 1358;
+    camera = { x: 3740, y: 1400, zoom: 0.9 };
     state.chartOpen = true;
   } else if (name === 'choir') {
-    // The Titan wakes: song rings, banner, the whole choir lit.
-    state.questIndex = 5;
-    state.awake = [true, true, true, true, true];
+    // Aurora wakes beneath the Crown of Ice: eight voices, aurora ribbons,
+    // Nila and Aria flanking the diver, banner blooming.
+    state.questIndex = 8;
+    state.awake = [true, true, true, true, true, true, true, true];
     state.finished = true;
-    state.motesTaken = 16; state.stonesLit = 5;
-    state.player.x = 4620; state.player.y = 1580; state.player.facing = 1;
-    state.riding = true;
-    state.manta.x = 4620; state.manta.y = 1638; state.manta.facing = 1;
-    camera = { x: 4880, y: 1740, zoom: 0.78 };
-    state.banner = { text: '♪ THE TITAN AWAKES ♪', sub: 'The whole choir sings — swim to the Bright Above', alpha: 1.4 };
-    for (let i = 0; i < 3; i++) {
-      state.songRings.push({ x: 4660, y: 1570, r: 90 + i * 110, note: i, alpha: 0.95 - i * 0.22 });
+    state.regionsVisited = new Set(['shallows', 'abyss', 'frozen']);
+    state.quests.progress = { escort: 1, rings: 10, pearls: 12, stones: 11, shark: 3 };
+    state.quests.done = { escort: true, rings: true, pearls: false, stones: false, shark: true };
+    state.motesTaken = 31; state.stonesLit = 11; state.pearlsTaken = 12;
+    state.gatesBroken = 3;
+    state.lastRegion = 'frozen';
+    gates.forEach((g) => { g.broken = true; });
+    state.mountIndex = 2; state.riding = true;
+    state.mountsRidden = new Set(['aria', 'boro', 'nila']);
+    state.player.x = 8720; state.player.y = 1080; state.player.facing = 1;
+    nila.x = 8720; nila.y = 1124; nila.facing = 1;
+    aria.x = 9340; aria.y = 780; aria.facing = 1;
+    boro.x = 8480; boro.y = 1420; boro.facing = 1;
+    camera = { x: 8960, y: 1180, zoom: 0.72 };
+    state.banner = { text: '♪ THE CHOIR IS AWAKE ♪', sub: 'Eight leviathans sing — swim to the Bright Above', alpha: 1.4 };
+    for (let i = 0; i < 4; i++) {
+      state.songRings.push({ x: 8780, y: 1070, r: 90 + i * 110, note: i % 3, alpha: 0.95 - i * 0.2 });
     }
-    for (let i = 0; i < 70; i++) {
-      burst(4620 + Math.random() * 700, 1400 + Math.random() * 420, 1,
-        ['#ffd166', '#8ef4ff', '#ff7ac6'][i % 3], 60);
+    for (let i = 0; i < 90; i++) {
+      burst(8500 + Math.random() * 900, 760 + Math.random() * 620, 1,
+        ['#ffd166', '#8ef4ff', '#ff7ac6', '#8dffc8'][i % 4], 70);
     }
   }
-  // settle the simulation a touch so fins, wings and plankton are alive
   for (let i = 0; i < 26; i++) update(1 / 30);
-  if (name === 'cover') { camera = { x: 830, y: 1390, zoom: 0.68 }; state.titleAlpha = 0.95; }
-  if (name === 'ride') camera = { x: 3300, y: 1520, zoom: 0.82 };
-  if (name === 'choir') {
-    camera = { x: 4880, y: 1740, zoom: 0.78 };
-    state.banner.alpha = 1.4;
-  }
+  if (name === 'cover') { camera = { x: 900, y: 1500, zoom: 0.66 }; state.titleAlpha = 0.95; }
+  if (name === 'ride') { camera = { x: 7050, y: 1160, zoom: 0.8 }; state.regionBanner.alpha = 1.2; }
+  if (name === 'choir') { camera = { x: 8960, y: 1180, zoom: 0.72 }; state.banner.alpha = 1.4; }
 }
 
 if (SHOT) stageShot(SHOT);
 else {
   camera = { x: state.player.x + 160, y: state.player.y, zoom: 1 };
-  showMessage('Press E to ride Aria, then follow the golden route');
+  showMessage('Press E to ride Aria, Q to call Boro or Nila — follow the golden route');
 }
 
 let last = performance.now();

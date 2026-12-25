@@ -847,3 +847,706 @@ export function drawAnglerfish(ctx, x, y, t) {
   ctx.fill();
   ctx.restore();
 }
+
+// ---------- round-3 expansion art: mounts, predators, new landmarks ----------
+
+// Nila the aurora narwhal: pale body, spiral tusk, aurora ribbons.
+export function drawNarwhal(ctx, x, y, s, facing, t) {
+  ctx.save();
+  ctx.translate(x, y + Math.sin(t * 1.6) * 8);
+  ctx.scale(facing * s, s);
+  glow(ctx, 0, 0, 150, 'rgba(140,255,210,0.55)', 0.45);
+  const body = ctx.createLinearGradient(0, -46, 0, 46);
+  body.addColorStop(0, '#d9f2ff');
+  body.addColorStop(0.55, '#8fc7e8');
+  body.addColorStop(1, '#4a86b8');
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.moveTo(120, 0);
+  ctx.bezierCurveTo(70, -44, -40, -50, -110, -18);
+  ctx.bezierCurveTo(-140, -4, -140, 8, -108, 20);
+  ctx.bezierCurveTo(-30, 50, 76, 42, 120, 0);
+  ctx.fill();
+  // tail fluke
+  ctx.fillStyle = '#6fa8d4';
+  const wag = Math.sin(t * 3.2) * 12;
+  ctx.beginPath();
+  ctx.moveTo(-118, 0);
+  ctx.lineTo(-176, -38 + wag);
+  ctx.lineTo(-162, 2 + wag);
+  ctx.lineTo(-176, 40 + wag);
+  ctx.closePath();
+  ctx.fill();
+  // pectoral fin
+  ctx.beginPath();
+  ctx.ellipse(28, 38, 40, 13, 0.6 + Math.sin(t * 2.4) * 0.18, 0, 6.29);
+  ctx.fill();
+  // spiral tusk
+  ctx.save();
+  ctx.translate(112, -6);
+  ctx.rotate(-0.06);
+  const tusk = ctx.createLinearGradient(0, 0, 190, 0);
+  tusk.addColorStop(0, '#fff6dd');
+  tusk.addColorStop(1, '#ffd166');
+  ctx.fillStyle = tusk;
+  ctx.beginPath();
+  ctx.moveTo(0, -9);
+  ctx.lineTo(196, 0);
+  ctx.lineTo(0, 9);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(190,140,60,0.75)';
+  ctx.lineWidth = 2.4;
+  for (let i = 1; i < 8; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * 24, -9 + i * 1.05);
+    ctx.lineTo(i * 24 + 12, 9 - i * 1.05);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // aurora spots and eye
+  ctx.fillStyle = 'rgba(120,255,205,0.85)';
+  for (let i = 0; i < 9; i++) {
+    ctx.beginPath();
+    ctx.arc(-80 + i * 22, -26 + Math.sin(i * 1.7) * 12, 4.5, 0, 6.29);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#0a2438';
+  ctx.beginPath();
+  ctx.arc(88, -12, 6, 0, 6.29);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(90, -14, 2.2, 0, 6.29);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Boro the ancient turtle, big enough to ride, garden on his shell.
+export function drawTurtleMount(ctx, x, y, s, facing, t) {
+  ctx.save();
+  ctx.translate(x, y + Math.sin(t * 0.9) * 7);
+  ctx.scale(facing * s, s);
+  const paddle = Math.sin(t * 2.1) * 0.45;
+  ctx.fillStyle = '#2e7d6b';
+  for (const [fx, fy, ph] of [[52, 30, 0], [-52, 30, 3.14]]) {
+    ctx.save();
+    ctx.translate(fx, fy);
+    ctx.rotate(paddle * (ph ? -1 : 1) + (ph ? 0.5 : -0.5));
+    ctx.beginPath();
+    ctx.ellipse(24, 0, 36, 13, 0, 0, 6.29);
+    ctx.fill();
+    ctx.restore();
+  }
+  const shell = ctx.createRadialGradient(-12, -28, 10, 0, 0, 96);
+  shell.addColorStop(0, '#5cb894');
+  shell.addColorStop(1, '#1d5c4a');
+  ctx.fillStyle = shell;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 92, 52, 0, 0, 6.29);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(220,255,235,0.55)';
+  ctx.lineWidth = 3;
+  for (let i = -3; i <= 3; i++) {
+    ctx.beginPath();
+    ctx.ellipse(i * 26, -6, 19, 32, 0, 0, 6.29);
+    ctx.stroke();
+  }
+  // coral garden and a tiny lantern on the shell
+  ctx.strokeStyle = '#ff7ac6';
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  for (const [cx, ch] of [[-46, 34], [-18, 46], [16, 30]]) {
+    ctx.beginPath();
+    ctx.moveTo(cx, -40);
+    ctx.quadraticCurveTo(cx + Math.sin(t * 1.4 + cx) * 6, -40 - ch * 0.6, cx + 8, -40 - ch);
+    ctx.stroke();
+  }
+  glow(ctx, 44, -62, 52, 'rgba(255,209,102,0.95)', 0.85);
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath();
+  ctx.arc(44, -62, 9, 0, 6.29);
+  ctx.fill();
+  ctx.strokeStyle = '#8a6a2a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(44, -44);
+  ctx.lineTo(44, -54);
+  ctx.stroke();
+  // head
+  ctx.fillStyle = '#3d9678';
+  ctx.beginPath();
+  ctx.arc(104, -6, 23, 0, 6.29);
+  ctx.fill();
+  ctx.fillStyle = '#0a2e26';
+  ctx.beginPath();
+  ctx.arc(114, -12, 5, 0, 6.29);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(10,46,38,0.8)';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(112, 2, 9, 0.2, 1.7);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Reef shark: grey torpedo, white belly, rows of teeth.
+export function drawShark(ctx, shark, t) {
+  ctx.save();
+  ctx.translate(shark.x, shark.y + Math.sin(t * 1.3 + shark.phase) * 14);
+  ctx.scale(shark.dir, 1);
+  const wag = Math.sin(t * 4.4 + shark.phase) * 14;
+  ctx.fillStyle = '#5a6d80';
+  ctx.beginPath();
+  ctx.moveTo(-96, 0);
+  ctx.lineTo(-158, -52 + wag);
+  ctx.lineTo(-142, 2 + wag);
+  ctx.lineTo(-156, 48 + wag);
+  ctx.closePath();
+  ctx.fill();
+  const body = ctx.createLinearGradient(0, -42, 0, 42);
+  body.addColorStop(0, '#7d93a8');
+  body.addColorStop(0.6, '#54687c');
+  body.addColorStop(1, '#e8f2f6');
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.moveTo(150, 2);
+  ctx.bezierCurveTo(90, -40, -40, -46, -104, -14);
+  ctx.bezierCurveTo(-124, 0, -104, 18, -40, 34);
+  ctx.bezierCurveTo(50, 46, 120, 30, 150, 2);
+  ctx.fill();
+  // dorsal + pectoral fins
+  ctx.fillStyle = '#54687c';
+  ctx.beginPath();
+  ctx.moveTo(-6, -38);
+  ctx.lineTo(22, -86);
+  ctx.lineTo(46, -34);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.ellipse(52, 40, 44, 13, 0.55, 0, 6.29);
+  ctx.fill();
+  // gills, eye, teeth
+  ctx.strokeStyle = 'rgba(20,36,52,0.65)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.arc(72 - i * 13, 0, 26, -1.1, 1.1);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#0a1622';
+  ctx.beginPath();
+  ctx.arc(108, -12, 6, 0, 6.29);
+  ctx.fill();
+  ctx.fillStyle = '#fff';
+  for (let i = 0; i < 8; i++) {
+    const tx = 96 + i * 7;
+    ctx.beginPath();
+    ctx.moveTo(tx, 18);
+    ctx.lineTo(tx + 3.5, 32);
+    ctx.lineTo(tx + 7, 18);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// A robed NPC singer with a lantern; name plate drawn by caller.
+export function drawNpc(ctx, npc, t) {
+  ctx.save();
+  ctx.translate(npc.x, npc.y + Math.sin(t * 1.2 + npc.x) * 9);
+  glow(ctx, 34, 6, 66, 'rgba(255,220,150,0.9)', 0.7);
+  ctx.fillStyle = `hsl(${npc.hue} 55% 34%)`;
+  ctx.beginPath();
+  ctx.moveTo(0, -52);
+  ctx.bezierCurveTo(26, -30, 30, 34, 40, 78);
+  ctx.quadraticCurveTo(0, 92, -40, 78);
+  ctx.bezierCurveTo(-30, 34, -26, -30, 0, -52);
+  ctx.fill();
+  ctx.strokeStyle = `hsl(${npc.hue} 90% 74%)`;
+  ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  ctx.moveTo(-24, 66);
+  ctx.quadraticCurveTo(0, 78, 24, 66);
+  ctx.stroke();
+  // head inside a glass helmet
+  ctx.fillStyle = 'rgba(190,240,255,0.28)';
+  ctx.beginPath();
+  ctx.arc(0, -58, 27, 0, 6.29);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(220,250,255,0.85)';
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+  ctx.fillStyle = '#f2c9a4';
+  ctx.beginPath();
+  ctx.arc(0, -56, 16, 0, 6.29);
+  ctx.fill();
+  ctx.fillStyle = '#26303c';
+  ctx.beginPath();
+  ctx.arc(-6, -59, 2.6, 0, 6.29);
+  ctx.arc(6, -59, 2.6, 0, 6.29);
+  ctx.fill();
+  ctx.strokeStyle = '#8a5a44';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, -50, 6, 0.25, Math.PI - 0.25);
+  ctx.stroke();
+  // lantern arm
+  ctx.strokeStyle = `hsl(${npc.hue} 55% 30%)`;
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(16, -18);
+  ctx.quadraticCurveTo(34, -6, 34, 4);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd166';
+  ctx.beginPath();
+  ctx.arc(34, 14, 9 + Math.sin(t * 3.1) * 1.4, 0, 6.29);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Sunken Library: colonnade, glowing shelves, drifting pages.
+export function drawLibrary(ctx, x, seabed, t) {
+  ctx.save();
+  ctx.translate(x, seabed);
+  glow(ctx, 0, -190, 330, 'rgba(255,200,110,0.5)', 0.5);
+  ctx.fillStyle = '#274b5e';
+  ctx.fillRect(-250, -46, 500, 46);
+  for (let i = -3; i <= 3; i++) {
+    const cx = i * 72;
+    const grad = ctx.createLinearGradient(cx - 17, 0, cx + 17, 0);
+    grad.addColorStop(0, '#3d6d84');
+    grad.addColorStop(0.5, '#7fb2c9');
+    grad.addColorStop(1, '#2c5468');
+    ctx.fillStyle = grad;
+    ctx.fillRect(cx - 17, -330, 34, 286);
+    ctx.fillRect(cx - 25, -352, 50, 24);
+    ctx.fillRect(cx - 25, -70, 50, 24);
+  }
+  ctx.fillStyle = '#335f76';
+  ctx.beginPath();
+  ctx.moveTo(-286, -352);
+  ctx.lineTo(0, -452);
+  ctx.lineTo(286, -352);
+  ctx.closePath();
+  ctx.fill();
+  // glowing book shelves between columns
+  const rngCols = [322, 46, 199, 150, 276, 24];
+  for (let s = 0; s < 6; s++) {
+    const sx = -216 + s * 72;
+    for (let row = 0; row < 4; row++) {
+      for (let b = 0; b < 4; b++) {
+        ctx.fillStyle = `hsla(${rngCols[(s + row + b) % 6]},80%,${58 + ((s * 7 + row * 3 + b) % 3) * 9}%,0.92)`;
+        ctx.fillRect(sx + b * 13, -300 + row * 58, 10, 42);
+      }
+    }
+  }
+  // drifting pages
+  ctx.fillStyle = 'rgba(255,246,220,0.9)';
+  for (let i = 0; i < 12; i++) {
+    const px = Math.sin(t * 0.4 + i * 2.3) * 260;
+    const py = -140 - ((t * 22 + i * 67) % 300);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(Math.sin(t + i) * 0.7);
+    ctx.fillRect(-13, -9, 26, 18);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// Pearl Gate: twin shell towers and a giant glowing pearl.
+export function drawPearlGate(ctx, x, seabed, t) {
+  ctx.save();
+  ctx.translate(x, seabed);
+  glow(ctx, 0, -430, 300, 'rgba(255,180,225,0.65)', 0.65);
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.translate(side * 210, 0);
+    ctx.scale(side, 1);
+    const shell = ctx.createRadialGradient(0, -160, 20, 0, -160, 260);
+    shell.addColorStop(0, '#ffd9ef');
+    shell.addColorStop(0.6, '#c97bb0');
+    shell.addColorStop(1, '#7c4470');
+    ctx.fillStyle = shell;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-90, -120, -70, -330, 30, -470);
+    ctx.bezierCurveTo(90, -330, 80, -120, 40, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,230,248,0.65)';
+    ctx.lineWidth = 4;
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.moveTo(-30 + i * 16, -20);
+      ctx.quadraticCurveTo(-40 + i * 20, -240, 24, -440 + i * 8);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  ctx.strokeStyle = '#a86a9c';
+  ctx.lineWidth = 30;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, -180, 215, Math.PI * 1.12, Math.PI * 1.88);
+  ctx.stroke();
+  const pearl = ctx.createRadialGradient(-24, -462, 8, 0, -430, 78);
+  pearl.addColorStop(0, '#ffffff');
+  pearl.addColorStop(0.55, '#ffe3f4');
+  pearl.addColorStop(1, '#e79ac9');
+  ctx.fillStyle = pearl;
+  ctx.beginPath();
+  ctx.arc(0, -430 + Math.sin(t * 1.3) * 7, 66, 0, 6.29);
+  ctx.fill();
+  ctx.restore();
+}
+
+// Obsidian Forge: black anvil hall, lava channels, hammer silhouette.
+export function drawForge(ctx, x, seabed, t) {
+  ctx.save();
+  ctx.translate(x, seabed);
+  glow(ctx, 0, -170, 360, 'rgba(255,110,40,0.6)', 0.6);
+  ctx.fillStyle = '#1c1a24';
+  ctx.beginPath();
+  ctx.moveTo(-300, 0);
+  ctx.lineTo(-250, -300);
+  ctx.lineTo(-90, -390);
+  ctx.lineTo(120, -390);
+  ctx.lineTo(270, -280);
+  ctx.lineTo(300, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#2b2735';
+  ctx.fillRect(-70, -520, 64, 150);
+  ctx.fillRect(90, -470, 48, 110);
+  // lava door and channels
+  const lava = ctx.createLinearGradient(0, -260, 0, 0);
+  lava.addColorStop(0, '#ffd166');
+  lava.addColorStop(0.5, '#ff7a2a');
+  lava.addColorStop(1, '#c93a12');
+  ctx.fillStyle = lava;
+  ctx.beginPath();
+  ctx.moveTo(-64, 0);
+  ctx.lineTo(-64, -190);
+  ctx.quadraticCurveTo(0, -252, 64, -190);
+  ctx.lineTo(64, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,140,50,0.9)';
+  ctx.lineWidth = 9;
+  ctx.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(side * 70, -8);
+    ctx.quadraticCurveTo(side * 190, -26, side * 320, -4);
+    ctx.stroke();
+  }
+  // sparks
+  ctx.fillStyle = '#ffcf87';
+  for (let i = 0; i < 22; i++) {
+    const sx = Math.sin(i * 12.9) * 190;
+    const sy = -((t * 90 + i * 53) % 430);
+    ctx.globalAlpha = 0.9 - Math.abs(sy) / 520;
+    ctx.beginPath();
+    ctx.arc(sx + Math.sin(t * 2 + i) * 16, sy - 30, 2.6, 0, 6.29);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // giant hammer resting beside the hall
+  ctx.save();
+  ctx.translate(238, -120);
+  ctx.rotate(0.72);
+  ctx.fillStyle = '#4a3423';
+  ctx.fillRect(-11, -190, 22, 300);
+  ctx.fillStyle = '#3a3f4d';
+  ctx.fillRect(-74, -238, 148, 62);
+  ctx.fillStyle = '#59637a';
+  ctx.fillRect(-74, -238, 148, 16);
+  ctx.restore();
+  ctx.restore();
+}
+
+// Leviathan Graveyard: ribcage arches and a skull half-buried in silt.
+export function drawGraveyard(ctx, x, seabed, t) {
+  ctx.save();
+  ctx.translate(x, seabed);
+  ctx.strokeStyle = '#cfd8cf';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 7; i++) {
+    const rx = -330 + i * 108;
+    const rh = 300 - Math.abs(i - 3) * 34;
+    ctx.lineWidth = 21 - Math.abs(i - 3) * 2;
+    ctx.beginPath();
+    ctx.moveTo(rx, 6);
+    ctx.quadraticCurveTo(rx + 26, -rh, rx + 118, -rh * 0.55);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#aebba9';
+  ctx.lineWidth = 17;
+  ctx.beginPath();
+  ctx.moveTo(-360, -118);
+  ctx.quadraticCurveTo(0, -238, 380, -104);
+  ctx.stroke();
+  // skull
+  ctx.save();
+  ctx.translate(360, -58);
+  ctx.rotate(-0.16);
+  ctx.fillStyle = '#e3ead9';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 128, 82, 0, 0, 6.29);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(70, 26);
+  ctx.lineTo(196, 52);
+  ctx.lineTo(74, 74);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#20303a';
+  ctx.beginPath();
+  ctx.arc(38, -18, 27, 0, 6.29);
+  ctx.fill();
+  glow(ctx, 38, -18, 44, 'rgba(140,255,220,0.8)', 0.55 + Math.sin(t * 1.8) * 0.18);
+  ctx.fillStyle = '#e3ead9';
+  for (let i = 0; i < 6; i++) {
+    ctx.beginPath();
+    ctx.moveTo(92 + i * 17, 52);
+    ctx.lineTo(99 + i * 17, 82);
+    ctx.lineTo(106 + i * 17, 52);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+// Frozen Lighthouse: striped tower in ice, rotating beam.
+export function drawLighthouse(ctx, x, seabed, t) {
+  ctx.save();
+  ctx.translate(x, seabed);
+  glow(ctx, 0, -560, 320, 'rgba(255,240,190,0.75)', 0.7);
+  // beam
+  ctx.save();
+  ctx.translate(0, -560);
+  ctx.rotate(Math.sin(t * 0.42) * 0.5);
+  const beam = ctx.createLinearGradient(0, 0, 760, 0);
+  beam.addColorStop(0, 'rgba(255,244,200,0.55)');
+  beam.addColorStop(1, 'rgba(255,244,200,0)');
+  ctx.fillStyle = beam;
+  ctx.beginPath();
+  ctx.moveTo(0, -16);
+  ctx.lineTo(780, -120);
+  ctx.lineTo(780, 120);
+  ctx.lineTo(0, 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  for (let i = 0; i < 6; i++) {
+    const w0 = 118 - i * 11, w1 = 118 - (i + 1) * 11;
+    const y0 = -i * 86, y1 = -(i + 1) * 86;
+    ctx.fillStyle = i % 2 ? '#e8f4fb' : '#c94f5e';
+    ctx.beginPath();
+    ctx.moveTo(-w0 / 2, y0);
+    ctx.lineTo(w0 / 2, y0);
+    ctx.lineTo(w1 / 2, y1);
+    ctx.lineTo(-w1 / 2, y1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = 'rgba(190,230,255,0.5)';
+    ctx.fillRect(-w0 / 2, y0 - 12, w0, 12);
+  }
+  ctx.fillStyle = '#274b63';
+  ctx.fillRect(-46, -586, 92, 66);
+  ctx.fillStyle = '#fff3cf';
+  ctx.beginPath();
+  ctx.arc(0, -553, 27 + Math.sin(t * 2.2) * 2.5, 0, 6.29);
+  ctx.fill();
+  ctx.fillStyle = '#1c3648';
+  ctx.beginPath();
+  ctx.moveTo(-58, -586);
+  ctx.lineTo(0, -646);
+  ctx.lineTo(58, -586);
+  ctx.closePath();
+  ctx.fill();
+  // ice floes at the base
+  ctx.fillStyle = 'rgba(205,238,255,0.92)';
+  for (const [fx, fw] of [[-190, 170], [150, 210], [-30, 150]]) {
+    ctx.beginPath();
+    ctx.moveTo(fx - fw / 2, 4);
+    ctx.lineTo(fx - fw / 4, -34);
+    ctx.lineTo(fx + fw / 3, -26);
+    ctx.lineTo(fx + fw / 2, 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Crystal Trench cluster and Crown of Ice spires.
+export function drawCrystalCluster(ctx, c, t) {
+  ctx.save();
+  ctx.translate(c.x, c.y);
+  ctx.scale(c.s, c.s);
+  glow(ctx, 0, -70, 120, `hsla(${c.hue},95%,75%,0.8)`, 0.55);
+  for (const [ox, h, lean] of [[-34, 120, -0.34], [0, 190, 0.05], [36, 140, 0.36], [14, 92, 0.6]]) {
+    ctx.save();
+    ctx.translate(ox, 0);
+    ctx.rotate(lean + Math.sin(t * 0.8 + c.phase) * 0.015);
+    const grad = ctx.createLinearGradient(0, -h, 0, 0);
+    grad.addColorStop(0, `hsla(${c.hue},95%,86%,0.95)`);
+    grad.addColorStop(1, `hsla(${c.hue},85%,48%,0.9)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-17, 0);
+    ctx.lineTo(0, -h);
+    ctx.lineTo(17, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -h);
+    ctx.lineTo(0, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+export function drawCrownOfIce(ctx, x, seabed, t) {
+  ctx.save();
+  ctx.translate(x, seabed);
+  glow(ctx, 0, -330, 400, 'rgba(150,240,255,0.55)', 0.55);
+  const spires = [[-300, 330], [-190, 520], [-70, 660], [60, 560], [180, 700], [300, 420]];
+  for (const [sx, sh] of spires) {
+    const grad = ctx.createLinearGradient(sx, -sh, sx, 0);
+    grad.addColorStop(0, 'rgba(235,250,255,0.96)');
+    grad.addColorStop(0.6, 'rgba(150,210,240,0.9)');
+    grad.addColorStop(1, 'rgba(70,140,190,0.92)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(sx - 62, 0);
+    ctx.lineTo(sx + Math.sin(t * 0.5 + sx) * 4, -sh);
+    ctx.lineTo(sx + 62, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(sx, -sh);
+    ctx.lineTo(sx - 18, 0);
+    ctx.stroke();
+  }
+  // aurora ribbons above the crown
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let band = 0; band < 3; band++) {
+    ctx.strokeStyle = ['rgba(90,255,190,0.5)', 'rgba(120,200,255,0.42)', 'rgba(255,140,230,0.34)'][band];
+    ctx.lineWidth = 26 - band * 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let px = -460; px <= 460; px += 46) {
+      const py = -760 - band * 54 + Math.sin(px * 0.008 + t * 0.7 + band * 1.6) * 52;
+      if (px === -460) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.restore();
+}
+
+// Ice ceiling with hanging icicles (Frozen Crown surface).
+export function drawIceCeiling(ctx, camera, viewW, t, icicles) {
+  ctx.save();
+  const x0 = camera.x - viewW / camera.zoom;
+  const x1 = camera.x + viewW / camera.zoom;
+  if (x1 < 6500) { ctx.restore(); return; }
+  const grad = ctx.createLinearGradient(0, 60, 0, 330);
+  grad.addColorStop(0, 'rgba(225,246,255,0.97)');
+  grad.addColorStop(1, 'rgba(140,205,240,0.88)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(Math.max(x0, 6500), 40);
+  for (let x = Math.max(x0, 6500); x <= x1; x += 90) {
+    ctx.lineTo(x, 238 + Math.sin(x * 0.006) * 42 + Math.sin(x * 0.017) * 18);
+  }
+  ctx.lineTo(x1, 40);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = 'rgba(190,232,255,0.95)';
+  for (const ic of icicles) {
+    if (ic.x < x0 - 80 || ic.x > x1 + 80) continue;
+    const topY = 238 + Math.sin(ic.x * 0.006) * 42;
+    ctx.beginPath();
+    ctx.moveTo(ic.x - ic.w / 2, topY);
+    ctx.lineTo(ic.x, topY + ic.len);
+    ctx.lineTo(ic.x + ic.w / 2, topY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // aurora light leaking through cracks
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 5; i++) {
+    const cx = 6800 + i * 640 + Math.sin(t * 0.3 + i * 2) * 60;
+    if (cx < x0 || cx > x1) continue;
+    glow(ctx, cx, 250, 240, i % 2 ? 'rgba(120,255,200,0.5)' : 'rgba(255,150,235,0.42)', 0.5);
+  }
+  ctx.restore();
+}
+
+// A breakable ice gate wall.
+export function drawIceGate(ctx, gate, t) {
+  if (gate.broken) {
+    ctx.save();
+    ctx.fillStyle = 'rgba(190,232,255,0.75)';
+    for (let i = 0; i < 7; i++) {
+      const fy = gate.top + 160 + i * 290;
+      ctx.beginPath();
+      ctx.moveTo(gate.x - 54, fy);
+      ctx.lineTo(gate.x + 30, fy + 70);
+      ctx.lineTo(gate.x - 40, fy + 130);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+    return;
+  }
+  ctx.save();
+  const grad = ctx.createLinearGradient(gate.x - 60, 0, gate.x + 60, 0);
+  grad.addColorStop(0, 'rgba(120,195,235,0.92)');
+  grad.addColorStop(0.5, 'rgba(225,248,255,0.97)');
+  grad.addColorStop(1, 'rgba(110,180,225,0.92)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(gate.x - 52, gate.top);
+  for (let y = gate.top; y <= gate.bottom; y += 120) {
+    ctx.lineTo(gate.x - 52 + Math.sin(y * 0.01 + t * 0.2) * 14, y);
+  }
+  ctx.lineTo(gate.x + 52, gate.bottom);
+  for (let y = gate.bottom; y >= gate.top; y -= 120) {
+    ctx.lineTo(gate.x + 52 + Math.cos(y * 0.012) * 14, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 6; i++) {
+    const cy = gate.top + 220 + i * 330;
+    ctx.beginPath();
+    ctx.moveTo(gate.x - 30, cy);
+    ctx.lineTo(gate.x + 6, cy + 90);
+    ctx.lineTo(gate.x - 16, cy + 170);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#eafcff';
+  ctx.font = 'bold 24px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,40,70,0.9)';
+  ctx.shadowBlur = 8;
+  ctx.fillText('ICE GATE', gate.x, gate.top + 130);
+  ctx.font = '16px Georgia, serif';
+  ctx.fillText('narwhal surge breaks it', gate.x, gate.top + 158);
+  ctx.restore();
+}
